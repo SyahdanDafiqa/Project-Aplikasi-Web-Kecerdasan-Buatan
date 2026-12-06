@@ -310,6 +310,7 @@ export default function App() {
             resultsMap={evalResultsMap}
             onUpdateResults={setEvalResultsMap}
             onAddTestCase={(newCase) => setCustomEvalCases((prev) => [...prev, newCase])}
+            onImportTestCases={(newCases) => setCustomEvalCases((prev) => [...prev, ...newCases])}
             onDeleteCustomTestCase={(id) => {
               setCustomEvalCases((prev) => prev.filter((c) => c.id !== id));
               setEvalResultsMap((prev) => {

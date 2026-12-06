@@ -16,6 +16,8 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  Upload,
+  FileSpreadsheet,
   X,
   XCircle,
 } from 'lucide-react';
@@ -31,6 +33,11 @@ import {
   computeSummaryMetrics,
   evaluateSingleResponse,
 } from '../utils/evalEngine';
+import {
+  CsvParseResult,
+  generateCsvTemplate,
+  parseEvaluationCsv,
+} from '../utils/csvImport';
 import { evaluateChatbotPrompt } from '../services/geminiService';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
@@ -39,6 +46,7 @@ interface EvaluationDashboardProps {
   resultsMap: Record<string, EvalCaseResult>;
   onUpdateResults: (updater: (prev: Record<string, EvalCaseResult>) => Record<string, EvalCaseResult>) => void;
   onAddTestCase: (newCase: EvalTestCase) => void;
+  onImportTestCases: (newCases: EvalTestCase[]) => void;
   onDeleteCustomTestCase: (id: string) => void;
   chatFeedbacks: ChatFeedbackEntry[];
   onClearFeedbacks: () => void;
@@ -97,6 +105,7 @@ export const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
   resultsMap,
   onUpdateResults,
   onAddTestCase,
+  onImportTestCases,
   onDeleteCustomTestCase,
   chatFeedbacks,
   onClearFeedbacks,
@@ -117,6 +126,10 @@ export const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
 
   const [inspectCaseId, setInspectCaseId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [csvFileName, setCsvFileName] = useState<string | null>(null);
+  const [csvPreview, setCsvPreview] = useState<CsvParseResult | null>(null);
+  const [isDraggingCsv, setIsDraggingCsv] = useState(false);
 
   // Add custom test case form state
   const [newQuestion, setNewQuestion] = useState('');
@@ -310,6 +323,90 @@ export const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleCsvFileSelected = async (file: File | undefined) => {
+    if (!file) return;
+    setCsvFileName(file.name);
+    try {
+      const text = await file.text();
+      const parsed = parseEvaluationCsv(text);
+      setCsvPreview(parsed);
+    } catch {
+      setCsvPreview({
+        cases: [],
+        warnings: ['Gagal membaca berkas CSV. Pastikan format file valid UTF-8.'],
+        totalRows: 0,
+        skippedRows: 0,
+        detectedDelimiter: ',',
+      });
+    }
+  };
+
+  const handleDownloadTemplate = (type: 'benchmark' | 'qa') => {
+    const content = generateCsvTemplate(type);
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute(
+      'download',
+      type === 'benchmark'
+        ? 'template-benchmark-chatbot.csv'
+        : 'template-qa-sederhana.csv'
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleConfirmImport = async (runEvaluationNow: boolean) => {
+    if (!csvPreview || csvPreview.cases.length === 0) return;
+    const importedCases = csvPreview.cases;
+    onImportTestCases(importedCases);
+    setShowImportModal(false);
+    setCsvPreview(null);
+    setCsvFileName(null);
+
+    if (!runEvaluationNow) {
+      setEvalNotice(
+        `${importedCases.length} kasus uji berhasil diimpor dari CSV. Klik tombol Evaluasi Live atau Uji Baseline Lokal untuk menghitung metriknya.`
+      );
+      return;
+    }
+
+    setIsRunningBatch(true);
+    setEvalNotice(null);
+    setBatchProgress({ current: 0, total: importedCases.length });
+    const useLive = Boolean(hasGeminiKey);
+    let fallbackNoticeShown = false;
+
+    for (let i = 0; i < importedCases.length; i++) {
+      const tc = importedCases[i];
+      setRunningCaseId(tc.id);
+      const evalRes = await evaluateChatbotPrompt(tc.question, tc.topicContext, useLive);
+      const scored = evaluateSingleResponse(
+        tc,
+        evalRes.responseText,
+        evalRes.latencyMs,
+        evalRes.evaluatedVia
+      );
+      onUpdateResults((prev) => ({
+        ...prev,
+        [tc.id]: scored,
+      }));
+      if (evalRes.errorNotice && useLive && !fallbackNoticeShown) {
+        fallbackNoticeShown = true;
+        setEvalNotice(
+          `GEMINI_API_KEY belum tersedia (${evalRes.errorNotice}). Kasus CSV diuji menggunakan mode fallback lokal.`
+        );
+      }
+      setBatchProgress({ current: i + 1, total: importedCases.length });
+    }
+
+    setRunningCaseId(null);
+    setIsRunningBatch(false);
+  };
+
   return (
     <div className="max-w-7xl mx-auto py-4 space-y-6">
       {/* Top Workspace Header */}
@@ -341,6 +438,19 @@ export const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Tambah Kasus Uji</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setCsvPreview(null);
+              setCsvFileName(null);
+              setShowImportModal(true);
+            }}
+            disabled={isRunningBatch}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Impor CSV</span>
           </button>
 
           <button
@@ -1194,6 +1304,202 @@ export const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Import CSV Modal */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Impor Dataset Evaluasi CSV
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Mendukung format Benchmark Lengkap maupun Q&amp;A Sederhana (pemisah koma atau titik koma)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                aria-label="Tutup modal impor CSV"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-5 text-xs">
+              {/* Supported Formats & Template Download */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
+                  <div className="font-semibold text-slate-800 dark:text-slate-200">
+                    1. Format Benchmark Lengkap
+                  </div>
+                  <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Kolom: <span className="font-mono text-slate-700 dark:text-slate-300">question</span>,{' '}
+                    <span className="font-mono text-slate-700 dark:text-slate-300">expected_concepts</span>,{' '}
+                    <span className="font-mono text-slate-700 dark:text-slate-300">reference_answer</span>,{' '}
+                    <span className="font-mono text-slate-700 dark:text-slate-300">category</span>,{' '}
+                    <span className="font-mono text-slate-700 dark:text-slate-300">expected_positive</span>,{' '}
+                    <span className="font-mono text-slate-700 dark:text-slate-300">forbidden_claims</span>.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadTemplate('benchmark')}
+                    className="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-medium hover:underline cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Unduh Template Benchmark</span>
+                  </button>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
+                  <div className="font-semibold text-slate-800 dark:text-slate-200">
+                    2. Format Q&amp;A Sederhana
+                  </div>
+                  <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Cukup <span className="font-mono text-slate-700 dark:text-slate-300">question</span> &amp;{' '}
+                    <span className="font-mono text-slate-700 dark:text-slate-300">reference_answer</span> (opsional{' '}
+                    <span className="font-mono text-slate-700 dark:text-slate-300">category</span>). Kata kunci konsep otomatis diekstrak dari referensi.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadTemplate('qa')}
+                    className="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-medium hover:underline cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Unduh Template Q&amp;A</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Dropzone / File Input */}
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingCsv(true);
+                }}
+                onDragLeave={() => setIsDraggingCsv(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingCsv(false);
+                  handleCsvFileSelected(e.dataTransfer.files?.[0]);
+                }}
+                className={`flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed transition-colors cursor-pointer ${
+                  isDraggingCsv
+                    ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/30'
+                    : 'border-slate-300 dark:border-slate-700 hover:border-indigo-400 bg-slate-50/50 dark:bg-slate-950/30'
+                }`}
+              >
+                <FileSpreadsheet className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
+                <div className="text-center">
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {csvFileName ? csvFileName : 'Klik untuk memilih berkas .csv atau seret ke sini'}
+                  </span>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Mendukung header berbahasa Indonesia maupun Inggris (delimiter koma atau titik koma)
+                  </p>
+                </div>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={(e) => handleCsvFileSelected(e.target.files?.[0])}
+                />
+              </label>
+
+              {/* Warnings */}
+              {csvPreview && csvPreview.warnings.length > 0 && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-300 space-y-1">
+                  {csvPreview.warnings.map((w, idx) => (
+                    <div key={idx} className="flex items-start gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{w}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Preview Table */}
+              {csvPreview && csvPreview.cases.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
+                    <span className="font-semibold">
+                      Pratinjau Data Terbaca ({csvPreview.cases.length} dari {csvPreview.totalRows} baris valid)
+                    </span>
+                    <span className="font-mono text-[11px] text-slate-500">
+                      Delimiter: &ldquo;{csvPreview.detectedDelimiter}&rdquo;
+                    </span>
+                  </div>
+
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden max-h-56 overflow-y-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 dark:bg-slate-950/50 border-b border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                          <th className="py-2 px-3">Pertanyaan</th>
+                          <th className="py-2 px-3">Domain</th>
+                          <th className="py-2 px-3">Kelas</th>
+                          <th className="py-2 px-3">Konsep Wajib</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-[11px]">
+                        {csvPreview.cases.slice(0, 15).map((item) => (
+                          <tr key={item.id}>
+                            <td className="py-2 px-3 text-slate-900 dark:text-slate-100 max-w-xs truncate">
+                              {item.question}
+                            </td>
+                            <td className="py-2 px-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                              {item.categoryLabel}
+                            </td>
+                            <td className="py-2 px-3 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                              {item.expectedPositive ? 'Positif' : 'Negatif'}
+                            </td>
+                            <td className="py-2 px-3 text-slate-500 dark:text-slate-400 max-w-xs truncate">
+                              {item.expectedConcepts.join(', ')}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {csvPreview.cases.length > 15 && (
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Menampilkan 15 baris pertama dari {csvPreview.cases.length} kasus siap impor.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2 bg-slate-50/70 dark:bg-slate-950/40">
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                className="px-4 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={!csvPreview || csvPreview.cases.length === 0}
+                onClick={() => handleConfirmImport(false)}
+                className="px-4 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-40"
+              >
+                Impor Saja
+              </button>
+              <button
+                type="button"
+                disabled={!csvPreview || csvPreview.cases.length === 0}
+                onClick={() => handleConfirmImport(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer disabled:opacity-40"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>Impor &amp; Uji Sekarang</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
