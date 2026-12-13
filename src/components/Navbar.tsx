@@ -12,12 +12,13 @@ import {
   X,
   Bookmark,
   Award,
-  BarChart3
+  BarChart3,
+  Cpu
 } from 'lucide-react';
 
 interface NavbarProps {
-  activeTab: 'modules' | 'chat' | 'quiz' | 'eval' | 'stats';
-  onTabChange: (tab: 'modules' | 'chat' | 'quiz' | 'eval' | 'stats') => void;
+  activeTab: 'modules' | 'chat' | 'quiz' | 'eval' | 'model' | 'stats';
+  onTabChange: (tab: 'modules' | 'chat' | 'quiz' | 'eval' | 'model' | 'stats') => void;
   isDark: boolean;
   onToggleTheme: () => void;
   searchQuery: string;
@@ -38,7 +39,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const handleNavClick = (tab: 'modules' | 'chat' | 'quiz' | 'eval' | 'stats') => {
+  const handleNavClick = (tab: 'modules' | 'chat' | 'quiz' | 'eval' | 'model' | 'stats') => {
     onTabChange(tab);
     setMobileMenuOpen(false);
   };
@@ -71,11 +72,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Desktop Search Bar */}
-          <div className="hidden md:flex flex-1 max-w-xs lg:max-w-sm relative items-center">
+          <div className="hidden xl:flex flex-1 max-w-[230px] 2xl:max-w-xs relative items-center">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
             <input
               type="text"
-              placeholder="Cari materi, algoritma, SQL, OSI layer..."
+              placeholder="Cari materi, algoritma, SQL..."
               value={searchQuery}
               onChange={(e) => {
                 onSearchChange(e.target.value);
@@ -97,7 +98,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <nav className="hidden lg:flex items-center gap-1">
             <button
               onClick={() => handleNavClick('modules')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs xl:text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'modules'
                   ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -114,7 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <button
               onClick={() => handleNavClick('chat')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all relative ${
+              className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs xl:text-sm font-medium transition-all relative whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'chat'
                   ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -130,7 +131,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <button
               onClick={() => handleNavClick('quiz')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs xl:text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'quiz'
                   ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -142,7 +143,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <button
               onClick={() => handleNavClick('eval')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs xl:text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'eval'
                   ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -153,8 +154,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             <button
+              onClick={() => handleNavClick('model')}
+              className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs xl:text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'model'
+                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Cpu className="w-4 h-4 text-violet-500" />
+              <span>Model LLM</span>
+            </button>
+
+            <button
               onClick={() => handleNavClick('stats')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs xl:text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'stats'
                   ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -192,8 +205,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Mobile Search input */}
-        <div className="md:hidden pb-3">
+        {/* Mobile & Compact Tablet Search input */}
+        <div className="xl:hidden pb-3">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
@@ -274,6 +287,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="flex items-center gap-2.5">
               <BarChart3 className="w-4 h-4 text-sky-500" />
               <span>Metrik Evaluasi Chatbot (F1 &amp; Akurasi)</span>
+            </div>
+          </button>
+
+          <button
+            onClick={() => handleNavClick('model')}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium ${
+              activeTab === 'model'
+                ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <Cpu className="w-4 h-4 text-violet-500" />
+              <span>Kode &amp; Penjelasan Model LLM</span>
             </div>
           </button>
 

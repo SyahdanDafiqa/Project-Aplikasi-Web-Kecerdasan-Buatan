@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { CATEGORIES } from '../data/modulesData';
 import { CategoryId, CourseModule, DifficultyLevel } from '../types';
+import { LlmModelSection } from './LlmModelSection';
 
 interface ModuleListProps {
   modules: CourseModule[];
@@ -26,6 +27,7 @@ interface ModuleListProps {
   onSelectModule: (module: CourseModule) => void;
   onToggleBookmark: (moduleId: string) => void;
   onOpenChatWithTopic: (topic: string) => void;
+  onOpenEval?: () => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
 }
@@ -37,6 +39,7 @@ export const ModuleList: React.FC<ModuleListProps> = ({
   onSelectModule,
   onToggleBookmark,
   onOpenChatWithTopic,
+  onOpenEval,
   searchQuery,
   onSearchChange,
 }) => {
@@ -379,6 +382,12 @@ export const ModuleList: React.FC<ModuleListProps> = ({
           </button>
         </div>
       )}
+
+      {/* LLM Model Code & Explanation Section */}
+      <LlmModelSection
+        onOpenChat={() => onOpenChatWithTopic('Arsitektur Model LLM (Google Gemini)')}
+        onOpenEval={onOpenEval}
+      />
     </div>
   );
 };

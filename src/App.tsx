@@ -8,6 +8,7 @@ import { ChatTutor } from './components/ChatTutor';
 import { QuizView } from './components/QuizView';
 import { ProgressDashboard } from './components/ProgressDashboard';
 import { EvaluationDashboard } from './components/EvaluationDashboard';
+import { LlmModelSection } from './components/LlmModelSection';
 import { Footer } from './components/Footer';
 import { EVAL_DATASET } from './data/evalDataset';
 import { evaluateSingleResponse } from './utils/evalEngine';
@@ -47,7 +48,7 @@ export default function App() {
   };
 
   // Main navigation tab
-  const [activeTab, setActiveTab] = useState<'modules' | 'chat' | 'quiz' | 'eval' | 'stats'>('modules');
+  const [activeTab, setActiveTab] = useState<'modules' | 'chat' | 'quiz' | 'eval' | 'model' | 'stats'>('modules');
 
   // Server Gemini key availability
   const [hasGeminiKey, setHasGeminiKey] = useState<boolean | null>(null);
@@ -228,7 +229,7 @@ export default function App() {
   };
 
   // Change tab
-  const handleTabChange = (tab: 'modules' | 'chat' | 'quiz' | 'eval' | 'stats') => {
+  const handleTabChange = (tab: 'modules' | 'chat' | 'quiz' | 'eval' | 'model' | 'stats') => {
     setActiveTab(tab);
     if (tab !== 'modules') {
       setSelectedModule(null);
@@ -277,6 +278,7 @@ export default function App() {
                 onSelectModule={handleSelectModule}
                 onToggleBookmark={handleToggleBookmark}
                 onOpenChatWithTopic={handleOpenChatWithTopic}
+                onOpenEval={() => handleTabChange('eval')}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
               />
@@ -323,6 +325,14 @@ export default function App() {
             onClearFeedbacks={() => setChatFeedbacks([])}
             onOpenChat={() => handleTabChange('chat')}
             hasGeminiKey={hasGeminiKey}
+          />
+        )}
+
+        {activeTab === 'model' && (
+          <LlmModelSection
+            standalone
+            onOpenChat={() => handleTabChange('chat')}
+            onOpenEval={() => handleTabChange('eval')}
           />
         )}
 
