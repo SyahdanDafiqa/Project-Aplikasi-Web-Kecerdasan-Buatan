@@ -18,6 +18,7 @@ import {
   Trash2,
   Upload,
   FileSpreadsheet,
+  Users,
   X,
   XCircle,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ import {
 } from '../utils/csvImport';
 import { evaluateChatbotPrompt } from '../services/geminiService';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import { PresentationGuide } from './PresentationGuide';
 
 interface EvaluationDashboardProps {
   testCases: EvalTestCase[];
@@ -112,6 +114,7 @@ export const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
   onOpenChat,
   hasGeminiKey,
 }) => {
+  const [workspaceView, setWorkspaceView] = useState<'dashboard' | 'presentation'>('dashboard');
   const [isRunningBatch, setIsRunningBatch] = useState(false);
   const [runningCaseId, setRunningCaseId] = useState<string | null>(null);
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number }>({
@@ -494,6 +497,34 @@ export const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
         </div>
       </div>
 
+      {/* Workspace Sub-Navigation: Testing Dashboard vs Presentation Guide */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <button
+            onClick={() => setWorkspaceView('dashboard')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              workspaceView === 'dashboard'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5 text-indigo-500" />
+            <span>Dashboard &amp; Pengujian Live</span>
+          </button>
+          <button
+            onClick={() => setWorkspaceView('presentation')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              workspaceView === 'presentation'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5 text-emerald-500" />
+            <span>Panduan Presentasi Kelompok (Orang 1–3)</span>
+          </button>
+        </div>
+      </div>
+
       {/* Notice Banner (only when API key fallback occurs) */}
       {evalNotice && (
         <div className="px-4 py-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-3">
@@ -511,6 +542,17 @@ export const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
         </div>
       )}
 
+      {workspaceView === 'presentation' ? (
+        <PresentationGuide
+          testCases={testCases}
+          resultsMap={resultsMap}
+          summary={summary}
+          feedbackSummary={feedbackSummary}
+          liveCount={liveCount}
+          onJumpToDashboard={() => setWorkspaceView('dashboard')}
+        />
+      ) : (
+        <>
       {/* 4-Column KPI Summary Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
@@ -1046,6 +1088,8 @@ export const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
           </table>
         </div>
       </section>
+        </>
+      )}
 
       {/* Side-by-Side Inspection Modal */}
       {inspectedCase && (
